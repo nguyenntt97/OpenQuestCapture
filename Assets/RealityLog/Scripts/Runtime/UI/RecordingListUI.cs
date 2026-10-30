@@ -35,6 +35,7 @@ namespace RealityLog.UI
 
         private List<RecordingListItemUI> itemInstances = new List<RecordingListItemUI>();
         private Coroutine? statusHideCoroutine;
+        private string? activeUploadingDirectory;
 
         private void OnEnable()
         {
@@ -127,6 +128,7 @@ namespace RealityLog.UI
                     itemUI.SetRecording(recording);
                     itemUI.OnDeleteClicked += HandleDelete;
                     itemUI.OnExportClicked += HandleExport;
+                    itemUI.OnUploadClicked += HandleUpload;
                     itemInstances.Add(itemUI);
                     createdCount++;
                 }
@@ -155,11 +157,50 @@ namespace RealityLog.UI
             }
         }
 
+        private void HandleUpload(string directoryName)
+        {
+            activeUploadingDirectory = directoryName;
+            var item = itemInstances.Find(i => i != null && i.GetDirectoryName() == directoryName);
+            if (item != null)
+            {
+                item.SetUploadProgress("Compress", 0f);
+            }
+
+            ShowStatus($"Starting upload for {directoryName}...", true, 1000f);
+
+            var serverUI = FindFirstObjectByType<ServerSettingsUI>();
+            if (serverUI != null)
+            {
+                serverUI.SetStatus($"Uploading {directoryName}...", Color.yellow);
+            }
+
+            if (operations != null)
+            {
+                operations.UploadRecording(directoryName);
+            }
+        }
+
         private void OnOperationComplete(string operation, bool success, string message)
         {
-            // Keep export success message for much longer (5 minutes) so user sees it if they took headset off
-            float duration = (operation == "Export" && success) ? 1000f : 5f;
+            if (!string.IsNullOrEmpty(activeUploadingDirectory))
+            {
+                var item = itemInstances.Find(i => i != null && i.GetDirectoryName() == activeUploadingDirectory);
+                if (item != null)
+                {
+                    item.SetUploadComplete(success, message);
+                }
+                activeUploadingDirectory = null;
+            }
+
+            // Keep export/upload success message for longer so user sees it if they took headset off
+            float duration = ((operation == "Export" || operation == "Upload") && success) ? 1000f : 8f;
             ShowStatus($"{operation}: {message}", success, duration);
+
+            var serverUI = FindFirstObjectByType<ServerSettingsUI>();
+            if (serverUI != null)
+            {
+                serverUI.SetStatus(success ? $"✓ {operation} Complete" : $"✗ {operation} Failed", success ? Color.green : Color.red);
+            }
             
             // Refresh list after operations that modify files
             if (operation == "Delete")
@@ -170,17 +211,32 @@ namespace RealityLog.UI
 
         private void OnOperationProgress(string operation, float progress)
         {
+            if (!string.IsNullOrEmpty(activeUploadingDirectory))
+            {
+                var item = itemInstances.Find(i => i != null && i.GetDirectoryName() == activeUploadingDirectory);
+                if (item != null)
+                {
+                    item.SetUploadProgress(operation, progress);
+                }
+            }
+
             // Don't auto-hide while progress is updating
             if (statusText != null)
             {
                 statusText.text = $"{operation}: {progress:P0}";
-                statusText.color = Color.yellow; // Use a different color for in-progress? Or just white/green.
+                statusText.color = Color.yellow;
                 
                 if (statusHideCoroutine != null)
                 {
                     StopCoroutine(statusHideCoroutine);
                     statusHideCoroutine = null;
                 }
+            }
+
+            var serverUI = FindFirstObjectByType<ServerSettingsUI>();
+            if (serverUI != null)
+            {
+                serverUI.SetStatus($"{operation}: {progress:P0}", Color.yellow);
             }
         }
 

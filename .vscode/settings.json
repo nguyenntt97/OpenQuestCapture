@@ -16,7 +16,7 @@
         "**/*.pdf": true,
         "**/*.mid": true,
         "**/*.midi": true,
-        "**/*.wav": true,
+        "**/*.wav": false,
         "**/*.gif": true,
         "**/*.ico": true,
         "**/*.jpg": true,
@@ -56,5 +56,5 @@
         "temp/": true,
         "Temp/": true
     },
-    "dotnet.defaultSolution": "QuestRealityLog.sln"
+    "dotnet.defaultSolution": "OpenQuestCapture.slnx"
 }

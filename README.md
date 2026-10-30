@@ -188,9 +188,29 @@ Side-loading is required to install this app on the Quest. [This video](https://
 2. **Manage Recordings**:
    - Press the **Y button** on the left controller to toggle the **Recording Menu**.
    - This menu allows you to:
-     - **View** a list of all recorded sessions.
+     - **Upload** sessions directly over Wi-Fi / TCP to your server machine or PC.
      - **Export** sessions to a zip file (saved directly to the Quest Downloads folder: `/Download/Export/`).
      - **Delete** unwanted sessions to free up space.
+     - **View** a list of all recorded sessions.
+
+
+---
+
+## 📡 Wireless TCP Transfer to Server Machine
+
+You can wirelessly transfer captured sessions directly from your Quest 3 to your computer over local Wi-Fi:
+
+### 1. Run the Python receiver server on your PC:
+```bash
+python3 server/openquest_server.py --port 9001 --extract
+```
+The script will display your machine's local IP address (e.g., `192.168.1.100`).
+
+### 2. Configure the server IP on Quest:
+On first launch, the app creates `/sdcard/Android/data/com.samusynth.OpenQuestCapture/files/server_config.json`.
+Set `"serverIp"` to your computer's IP address. You can also toggle `"autoUploadOnFinish": true` to automatically upload every session as soon as you stop recording!
+
+See [Server Machine Setup Guide](docs/SERVER_SETUP.md) for full details.
 
 
 ---

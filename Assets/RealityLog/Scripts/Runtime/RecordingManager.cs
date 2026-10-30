@@ -1,6 +1,7 @@
 # nullable enable
 
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 using RealityLog.Camera;
@@ -29,6 +30,9 @@ namespace RealityLog
         [Tooltip("Manages FPS timing for synchronized capture")]
         [SerializeField] private CaptureTimer captureTimer = default!;
 
+        [Tooltip("Plays FM chirp audio slate on recording start for cross-camera synchronization")]
+        [SerializeField] private AudioSlatePlayer? audioSlatePlayer;
+
         [Header("Recording Settings")]
         [SerializeField] private bool generateTimestampedDirectories = true;
 
@@ -40,10 +44,12 @@ namespace RealityLog
         [SerializeField] private UnityEvent onRecordingStarted = default!;
 
         private bool isRecording = false;
+        private bool isStoppingWithSlate = false;
         private float recordingStartTime = 0f;
         private string? currentSessionDirectory = null;
 
         public bool IsRecording => isRecording;
+        public UnityEvent<string> OnRecordingSavedEvent => onRecordingSaved;
         
         /// <summary>
         /// Gets the elapsed recording time in seconds.
@@ -111,6 +117,20 @@ namespace RealityLog
             // This begins the actual frame capture loop
             captureTimer.StartCapture();
 
+            // Step 4: Play FM chirp audio slate (if enabled in Options) and log sync_slate.csv
+            if (audioSlatePlayer == null)
+            {
+                audioSlatePlayer = GetComponent<AudioSlatePlayer>();
+                if (audioSlatePlayer == null)
+                {
+                    audioSlatePlayer = gameObject.AddComponent<AudioSlatePlayer>();
+                }
+            }
+            if (!string.IsNullOrEmpty(currentSessionDirectory))
+            {
+                audioSlatePlayer.OnStartRecording(currentSessionDirectory);
+            }
+
             isRecording = true;
             recordingStartTime = Time.time;
 
@@ -121,6 +141,7 @@ namespace RealityLog
 
         /// <summary>
         /// Stops recording from all subsystems in the proper order.
+        /// If Audio Slate is enabled, plays the end_slate chirp first while cameras are still recording.
         /// </summary>
         public void StopRecording()
         {
@@ -130,6 +151,40 @@ namespace RealityLog
                 return;
             }
 
+            if (isStoppingWithSlate)
+            {
+                Debug.Log($"[{Constants.LOG_TAG}] RecordingManager: End audio slate is already playing before stop...");
+                return;
+            }
+
+            if (audioSlatePlayer != null && AudioSlatePlayer.IsAudioSlateEnabled)
+            {
+                float waitSec = audioSlatePlayer.OnStopRecording(currentSessionDirectory);
+                if (waitSec > 0f && gameObject.activeInHierarchy)
+                {
+                    StartCoroutine(DelayedStopAfterSlateCoroutine(waitSec));
+                    return;
+                }
+            }
+
+            FinalizeStopRecording();
+        }
+
+        private IEnumerator DelayedStopAfterSlateCoroutine(float waitSeconds)
+        {
+            isStoppingWithSlate = true;
+            Debug.Log($"[{Constants.LOG_TAG}] RecordingManager: Playing end_slate chirp ({waitSeconds:F2}s) before closing session...");
+            yield return new WaitForSecondsRealtime(waitSeconds);
+            isStoppingWithSlate = false;
+            if (isRecording)
+            {
+                FinalizeStopRecording();
+            }
+        }
+
+        private void FinalizeStopRecording()
+        {
+            isStoppingWithSlate = false;
             Debug.Log($"[{Constants.LOG_TAG}] RecordingManager: Stopping recording session");
 
             // Stop in reverse order
@@ -188,9 +243,9 @@ namespace RealityLog
 
         private void OnDestroy()
         {
-            // Safety: ensure recording stops on cleanup
+            // Safety: ensure recording stops immediately on cleanup
             if (isRecording)
-                StopRecording();
+                FinalizeStopRecording();
         }
     }
 }
