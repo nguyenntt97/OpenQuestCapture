@@ -4,3 +4,6 @@
 [submodule "quest-3d-reconstruction"]
 	path = quest-3d-reconstruction
 	url = https://github.com/samuelm2/quest-3d-reconstruction.git
+[submodule "third_party/dn-splatter"]
+	path = third_party/dn-splatter
+	url = https://github.com/maturk/dn-splatter
