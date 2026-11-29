@@ -1,0 +1,40 @@
+device: "CUDA:0"  # Open3D device for TSDF fusion (falls back to CPU if Open3D lacks CUDA)
+
+yuv_to_rgb:
+  blur_filter: false
+  blur_threshold: 50.0
+  exposure_filter: false
+  exposure_threshold_low: 0.05
+  exposure_threshold_high: 0.05
+  tone_mapping: false
+  tone_mapping_method: "clahe"  # clahe | gamma | clahe+gamma
+  clahe_clip_limit: 2.0
+  clahe_tile_grid_size: 8
+  gamma_correction: 1.2
+
+confidence_estimation:
+  enabled: true
+  target_frame_range: 4  # Neighbouring depth frames compared per frame
+  depth_max: 4.5
+  error_threshold: 0.05
+  use_dataset_cache: true
+  use_multi_threading: true
+
+tsdf:
+  use_confidence_filtered_depth: true
+  confidence_threshold: 0.05
+  valid_count_threshold: 2
+  voxel_size: 0.015
+  block_resolution: 16
+  block_count: 80000
+  depth_max: 4.5  # Quest depth gets noisy with range; corridors need >3 m
+  trunc_voxel_multiplier: 8.0
+  mesh_weight_threshold: 3.0
+
+output:
+  downscale: 2  # 1728x1728 -> 864x864
+  frame_interval: 1
+  depth_max: 6.0  # Rendered depth beyond this is written as invalid (0)
+  pointcloud_frame_interval: 5
+  pointcloud_pixel_stride: 4
+  pointcloud_voxel_size: 0.02
