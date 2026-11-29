@@ -33,6 +33,9 @@ namespace RealityLog
         [Tooltip("Plays FM chirp audio slate on recording start for cross-camera synchronization")]
         [SerializeField] private AudioSlatePlayer? audioSlatePlayer;
 
+        [Tooltip("Streams slow passthrough preview frames to the server before recording")]
+        [SerializeField] private PreviewStreamController? previewStreamController;
+
         [Header("Recording Settings")]
         [SerializeField] private bool generateTimestampedDirectories = true;
 
@@ -50,6 +53,21 @@ namespace RealityLog
 
         public bool IsRecording => isRecording;
         public UnityEvent<string> OnRecordingSavedEvent => onRecordingSaved;
+
+        private void Start()
+        {
+            if (previewStreamController == null)
+            {
+                previewStreamController = GetComponent<PreviewStreamController>();
+                if (previewStreamController == null)
+                {
+                    previewStreamController = gameObject.AddComponent<PreviewStreamController>();
+                }
+            }
+
+            var primaryProvider = (cameraProviders != null && cameraProviders.Length > 0) ? cameraProviders[0] : null;
+            previewStreamController.Initialize(this, primaryProvider);
+        }
         
         /// <summary>
         /// Gets the elapsed recording time in seconds.
@@ -67,6 +85,9 @@ namespace RealityLog
                 Debug.LogWarning($"[{Constants.LOG_TAG}] RecordingManager: Already recording!");
                 return;
             }
+
+            // Suspend live preview stream before redirecting camera output directory
+            previewStreamController?.SuspendForRecording();
 
             // Generate session directory name if needed
             if (generateTimestampedDirectories)
@@ -212,6 +233,8 @@ namespace RealityLog
             }
 
             Debug.Log($"[{Constants.LOG_TAG}] RecordingManager: Recording stopped successfully. Files saved to '{savedDirectory}'");
+
+            previewStreamController?.ResumeAfterRecording();
         }
 
         /// <summary>

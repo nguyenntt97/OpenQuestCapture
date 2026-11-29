@@ -44,6 +44,9 @@ namespace RealityLog.UI
         private Image? audioSlateBtnImage;
         private Button? audioSlateBtn;
         private TextMeshProUGUI? audioSlateBtnText;
+        private Image? previewStreamBtnImage;
+        private Button? previewStreamBtn;
+        private TextMeshProUGUI? previewStreamBtnText;
 
         private void Start()
         {
@@ -60,6 +63,9 @@ namespace RealityLog.UI
 
                 // Add Audio Slate (FM chirp sync) enable/disable option button in the menu header
                 CreateAudioSlateToggleButton();
+
+                // Add Live Passthrough Preview stream toggle button in the menu header
+                CreatePreviewStreamToggleButton();
 
                 // Add smart Server IP autofill & configuration bar at the bottom
                 if (menuPanel.GetComponent<ServerSettingsUI>() == null)
@@ -136,6 +142,89 @@ namespace RealityLog.UI
             }
         }
 
+        private (Image? img, Button? btn, TextMeshProUGUI? tmp) CreateHeaderToggleButton(
+            string objectName,
+            Vector2 anchoredPosition,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            if (menuPanel == null)
+                return (null, null, null);
+
+            var btnObj = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            btnObj.transform.SetParent(menuPanel.transform, false);
+            btnObj.layer = menuPanel.layer;
+
+            var rect = btnObj.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = anchoredPosition;
+            rect.sizeDelta = new Vector2(240f, 55f);
+
+            var img = btnObj.GetComponent<Image>();
+            img.raycastTarget = true;
+
+            var btn = btnObj.GetComponent<Button>();
+            btn.onClick.AddListener(onClick);
+
+            var textObj = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            textObj.transform.SetParent(btnObj.transform, false);
+            textObj.layer = menuPanel.layer;
+
+            var textRect = textObj.GetComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.sizeDelta = Vector2.zero;
+
+            var tmp = textObj.GetComponent<TextMeshProUGUI>();
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.fontSize = 22;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.raycastTarget = false;
+
+            var existingTmp = menuPanel.GetComponentInChildren<TextMeshProUGUI>();
+            if (existingTmp != null)
+            {
+                tmp.font = existingTmp.font;
+                tmp.fontSharedMaterial = existingTmp.fontSharedMaterial;
+            }
+
+            return (img, btn, tmp);
+        }
+
+        private static void UpdateToggleButtonVisuals(
+            Image? img,
+            Button? btn,
+            TextMeshProUGUI? tmp,
+            bool enabled,
+            string onLabel,
+            string offLabel)
+        {
+            Color bgColor = enabled
+                ? new Color(0.18f, 0.65f, 0.32f, 0.95f)
+                : new Color(0.32f, 0.32f, 0.36f, 0.95f);
+
+            if (img != null)
+            {
+                img.color = bgColor;
+            }
+
+            if (btn != null)
+            {
+                var colors = btn.colors;
+                colors.normalColor = bgColor;
+                colors.highlightedColor = Color.Lerp(bgColor, Color.white, 0.2f);
+                colors.pressedColor = Color.Lerp(bgColor, Color.black, 0.2f);
+                btn.colors = colors;
+            }
+
+            if (tmp != null)
+            {
+                tmp.text = enabled ? onLabel : offLabel;
+            }
+        }
+
         private void CreateAudioSlateToggleButton()
         {
             try
@@ -146,53 +235,67 @@ namespace RealityLog.UI
                 var cfg = ServerConfig.LoadOrCreateDefault();
                 AudioSlatePlayer.IsAudioSlateEnabled = cfg.EnableAudioSlate;
 
-                var slateBtnObj = new GameObject("AudioSlateToggleButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-                slateBtnObj.transform.SetParent(menuPanel.transform, false);
-                slateBtnObj.layer = menuPanel.layer;
-
-                var rect = slateBtnObj.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(-340f, 446f);
-                rect.sizeDelta = new Vector2(240f, 55f);
-
-                audioSlateBtnImage = slateBtnObj.GetComponent<Image>();
-                audioSlateBtnImage.raycastTarget = true;
-
-                audioSlateBtn = slateBtnObj.GetComponent<Button>();
-                audioSlateBtn.onClick.AddListener(ToggleAudioSlate);
-
-                var textObj = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-                textObj.transform.SetParent(slateBtnObj.transform, false);
-                textObj.layer = menuPanel.layer;
-
-                var textRect = textObj.GetComponent<RectTransform>();
-                textRect.anchorMin = Vector2.zero;
-                textRect.anchorMax = Vector2.one;
-                textRect.sizeDelta = Vector2.zero;
-
-                audioSlateBtnText = textObj.GetComponent<TextMeshProUGUI>();
-                audioSlateBtnText.alignment = TextAlignmentOptions.Center;
-                audioSlateBtnText.fontSize = 22;
-                audioSlateBtnText.fontStyle = FontStyles.Bold;
-                audioSlateBtnText.color = Color.white;
-                audioSlateBtnText.raycastTarget = false;
-
-                var existingTmp = menuPanel.GetComponentInChildren<TextMeshProUGUI>();
-                if (existingTmp != null)
-                {
-                    audioSlateBtnText.font = existingTmp.font;
-                    audioSlateBtnText.fontSharedMaterial = existingTmp.fontSharedMaterial;
-                }
+                (audioSlateBtnImage, audioSlateBtn, audioSlateBtnText) = CreateHeaderToggleButton(
+                    "AudioSlateToggleButton",
+                    new Vector2(-340f, 446f),
+                    ToggleAudioSlate);
 
                 UpdateAudioSlateButtonVisuals();
-                Debug.Log($"[{Constants.LOG_TAG}] RecordingMenuController: Created Audio Slate toggle button at {rect.anchoredPosition}");
+                Debug.Log($"[{Constants.LOG_TAG}] RecordingMenuController: Created Audio Slate toggle button at (-340, 446)");
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[{Constants.LOG_TAG}] RecordingMenuController: Could not create Audio Slate button: {ex.Message}");
             }
+        }
+
+        private void CreatePreviewStreamToggleButton()
+        {
+            try
+            {
+                if (menuPanel == null) return;
+
+                var cfg = ServerConfig.LoadOrCreateDefault();
+                PreviewStreamController.IsPreviewStreamEnabled = cfg.EnablePreviewStream;
+
+                (previewStreamBtnImage, previewStreamBtn, previewStreamBtnText) = CreateHeaderToggleButton(
+                    "PreviewStreamToggleButton",
+                    new Vector2(-80f, 446f),
+                    TogglePreviewStream);
+
+                UpdatePreviewStreamButtonVisuals();
+                Debug.Log($"[{Constants.LOG_TAG}] RecordingMenuController: Created Preview Stream toggle button at (-80, 446)");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[{Constants.LOG_TAG}] RecordingMenuController: Could not create Preview Stream button: {ex.Message}");
+            }
+        }
+
+        public void TogglePreviewStream()
+        {
+            bool newState = !PreviewStreamController.IsPreviewStreamEnabled;
+            PreviewStreamController.IsPreviewStreamEnabled = newState;
+
+            var cfg = ServerConfig.LoadOrCreateDefault();
+            cfg.EnablePreviewStream = newState;
+            cfg.Save();
+
+            var controller = FindFirstObjectByType<PreviewStreamController>();
+            controller?.RefreshSettingsFromConfig();
+
+            UpdatePreviewStreamButtonVisuals();
+        }
+
+        private void UpdatePreviewStreamButtonVisuals()
+        {
+            UpdateToggleButtonVisuals(
+                previewStreamBtnImage,
+                previewStreamBtn,
+                previewStreamBtnText,
+                PreviewStreamController.IsPreviewStreamEnabled,
+                "Preview: ON",
+                "Preview: OFF");
         }
 
         public void ToggleAudioSlate()
@@ -226,29 +329,13 @@ namespace RealityLog.UI
 
         private void UpdateAudioSlateButtonVisuals()
         {
-            bool enabled = AudioSlatePlayer.IsAudioSlateEnabled;
-            Color bgColor = enabled
-                ? new Color(0.18f, 0.65f, 0.32f, 0.95f)
-                : new Color(0.32f, 0.32f, 0.36f, 0.95f);
-
-            if (audioSlateBtnImage != null)
-            {
-                audioSlateBtnImage.color = bgColor;
-            }
-
-            if (audioSlateBtn != null)
-            {
-                var colors = audioSlateBtn.colors;
-                colors.normalColor = bgColor;
-                colors.highlightedColor = Color.Lerp(bgColor, Color.white, 0.2f);
-                colors.pressedColor = Color.Lerp(bgColor, Color.black, 0.2f);
-                audioSlateBtn.colors = colors;
-            }
-
-            if (audioSlateBtnText != null)
-            {
-                audioSlateBtnText.text = enabled ? "Audio Slate: ON" : "Audio Slate: OFF";
-            }
+            UpdateToggleButtonVisuals(
+                audioSlateBtnImage,
+                audioSlateBtn,
+                audioSlateBtnText,
+                AudioSlatePlayer.IsAudioSlateEnabled,
+                "Audio Slate: ON",
+                "Audio Slate: OFF");
         }
 
         /// <summary>

@@ -23,6 +23,10 @@ namespace RealityLog.Network
         public const byte PROTOCOL_VERSION = 0x01;
         public const byte CMD_UPLOAD = 0x01;
         public const byte CMD_PING = 0x02;
+        public const byte CMD_PREVIEW_FRAME = 0x03;
+
+        public const byte PREVIEW_FMT_JPEG = 0x01;
+        public const byte PREVIEW_FMT_RGB24 = 0x02;
 
         public const byte STATUS_OK = 0x00;
         public const byte STATUS_ERROR = 0x01;
@@ -147,6 +151,85 @@ namespace RealityLog.Network
             {
                 Debug.LogWarning($"[{Constants.LOG_TAG}] TestConnection failed: {ex.Message}");
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Sends a single low-rate passthrough preview frame over TCP using CMD_PREVIEW_FRAME (0x03).
+        /// </summary>
+        public async Task<bool> SendPreviewFrameAsync(
+            byte format,
+            ushort width,
+            ushort height,
+            byte[] payload,
+            int timeoutMs = 2000,
+            CancellationToken cancellationToken = default)
+        {
+            if (payload == null || payload.Length == 0 || width == 0 || height == 0)
+            {
+                return false;
+            }
+
+            TcpClient? client = null;
+            try
+            {
+                client = new TcpClient
+                {
+                    NoDelay = true,
+                    SendBufferSize = Math.Max(8192, Math.Min(payload.Length + 64, config.BufferSizeBytes)),
+                    ReceiveBufferSize = 1024
+                };
+
+                var connectTask = client.ConnectAsync(config.ServerIp, config.ServerPort);
+                var timeoutTask = Task.Delay(timeoutMs, cancellationToken);
+                if (await Task.WhenAny(connectTask, timeoutTask) == timeoutTask)
+                {
+                    return false;
+                }
+
+                await connectTask;
+
+                using var stream = client.GetStream();
+                stream.ReadTimeout = timeoutMs;
+                stream.WriteTimeout = timeoutMs;
+
+                // 15-byte Header:
+                // Magic (4) + Version (1) + CMD_PREVIEW_FRAME (1) + Format (1) + Width (2 BE) + Height (2 BE) + PayloadLen (4 BE)
+                byte[] header = new byte[15];
+                Buffer.BlockCopy(MAGIC_HEADER, 0, header, 0, 4);
+                header[4] = PROTOCOL_VERSION;
+                header[5] = CMD_PREVIEW_FRAME;
+                header[6] = format;
+                header[7] = (byte)((width >> 8) & 0xFF);
+                header[8] = (byte)(width & 0xFF);
+                header[9] = (byte)((height >> 8) & 0xFF);
+                header[10] = (byte)(height & 0xFF);
+
+                uint payloadLen = (uint)payload.Length;
+                header[11] = (byte)((payloadLen >> 24) & 0xFF);
+                header[12] = (byte)((payloadLen >> 16) & 0xFF);
+                header[13] = (byte)((payloadLen >> 8) & 0xFF);
+                header[14] = (byte)(payloadLen & 0xFF);
+
+                await stream.WriteAsync(header, 0, header.Length, cancellationToken);
+                await stream.WriteAsync(payload, 0, payload.Length, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+
+                byte[] ack = new byte[1];
+                int bytesRead = await stream.ReadAsync(ack, 0, 1, cancellationToken);
+                return bytesRead == 1 && ack[0] == STATUS_OK;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                client?.Close();
             }
         }
 

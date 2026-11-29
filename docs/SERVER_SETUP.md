@@ -16,6 +16,7 @@ When started, the script automatically prints your machine's local IP address (e
 Options:
 - `--host`: Host IP to bind (default: `0.0.0.0`)
 - `--port`: Port number (default: `9001`)
+- `--preview-port`: HTTP port for live passthrough preview viewer (`0` to disable, default: `9002`)
 - `--output` / `-o`: Directory to save recordings (default: `./received_recordings`)
 - `--extract` / `-x`: Automatically extract `.zip` archives into subfolders (default: `True`)
 - `--no-extract`: Keep archives as `.zip` without unzipping
@@ -75,6 +76,10 @@ adb push ./server_config.json /sdcard/Android/data/com.samusynth.OpenQuestCaptur
 ### Automatic Upload on Recording Stop
 If you set `"autoUploadOnFinish": true` in `server_config.json`, every time you stop recording (by pressing the Menu button on the left controller), the app will automatically compress and upload the capture session to your server machine in the background!
 
+### Live Pre-Recording Passthrough Preview (Slow Stream)
+When **Preview: ON** (enabled by default in the Recordings Menu header and via `"enablePreviewStream": true` / `"previewFps": 1.5` in `server_config.json`), the headset streams a downsampled left-camera passthrough frame over TCP before recording starts and automatically pauses as soon as recording begins.
+Open `http://localhost:9002` (or `http://<server-ip>:9002`) in any browser to view the live MJPEG preview.
+
 ---
 
 ## 4. Network Protocol Details (OQCP)
@@ -84,6 +89,13 @@ The app communicates with the server over raw TCP using the **OpenQuestCapture P
 - **Version**: `0x01` (1 byte)
 - **Commands**:
   - `0x02` (PING): Health check probe. Server replies with `0x00`.
+  - `0x03` (PREVIEW_FRAME):
+    - `Format`: 1 byte (`0x01` = JPEG, `0x02` = RGB24)
+    - `Width`: 2-byte unsigned short (big-endian)
+    - `Height`: 2-byte unsigned short (big-endian)
+    - `PayloadLength`: 4-byte unsigned int (big-endian)
+    - `Payload`: Image bytes
+    - Server replies with `0x00` (OK) or `0x01` (Error).
   - `0x01` (UPLOAD):
     - `FilenameLength`: 2-byte unsigned short (big-endian)
     - `Filename`: UTF-8 encoded string

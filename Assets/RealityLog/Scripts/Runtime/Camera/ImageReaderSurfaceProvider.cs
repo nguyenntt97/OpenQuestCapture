@@ -34,6 +34,10 @@ namespace RealityLog.Camera
             set => dataDirectoryName = value;
         }
 
+        public bool IsInitialized => currentInstance != null;
+        public string ImageSubdirName => imageSubdirName;
+        public string FormatInfoFileName => formatInfoFileName;
+
         public override AndroidJavaObject? GetJavaInstance(CameraMetadata metadata)
         {
             Close();
@@ -107,6 +111,31 @@ namespace RealityLog.Camera
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Redirects image output to a temporary preview directory without writing camera characteristics.
+        /// </summary>
+        public void SetPreviewDirectory(string previewDirectoryName)
+        {
+            if (currentInstance == null)
+                return;
+
+            dataDirectoryName = previewDirectoryName;
+            var dataDirPath = Path.Join(Application.persistentDataPath, previewDirectoryName);
+            var imageFileDirPath = Path.Join(dataDirPath, imageSubdirName);
+            var formatInfoFilePath = Path.Join(dataDirPath, formatInfoFileName);
+
+            Directory.CreateDirectory(imageFileDirPath);
+            currentInstance.Call(UPDATE_DIRECTORY_PATHS_METHOD_NAME, imageFileDirPath, formatInfoFilePath);
+        }
+
+        /// <summary>
+        /// Triggers capture of a single camera frame outside of CaptureTimer recording.
+        /// </summary>
+        public void CaptureSingleFrame()
+        {
+            currentInstance?.Call(CAPTURE_NEXT_FRAME_METHOD_NAME);
         }
 
         private void LateUpdate()

@@ -473,6 +473,7 @@ namespace RealityLog.UI
             config.ServerIp = targetIp;
             config.ServerPort = serverPort;
             config.EnableAudioSlate = AudioSlatePlayer.IsAudioSlateEnabled;
+            config.EnablePreviewStream = PreviewStreamController.IsPreviewStreamEnabled;
             config.Save();
 
             if (networkClient != null)
